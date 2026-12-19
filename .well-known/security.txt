@@ -1,0 +1,4 @@
+Contact: mailto:security@fly-oa.com
+Expires: 2027-12-17T00:00:00.000Z
+Preferred-Languages: en, he
+Canonical: https://fly-oa.com/.well-known/security.txt

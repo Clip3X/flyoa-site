@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FLY OA · Know before you fly</title>
+<meta name="description" content="FLY OA reads drone flight logs and gives one clear verdict per aircraft, with the evidence behind it. ATOM cloud engine and the SyncBox on-board unit.">
+<meta name="theme-color" content="#07090c">
+<link rel="icon" type="image/png" href="brand/flyoa_icon_128.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="grid" aria-hidden="true"></div>
+<div class="page">
+
+  <header class="top">
+    <a class="brand" href="#top" aria-label="FLY OA home"><img src="brand/flyoa_logo.png" alt="FLY OA" width="180" height="50"></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#product">Product</a>
+      <a href="#how">How it works</a>
+      <a href="#security">Security</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="btn sm" href="mailto:hello@fly-oa.com?subject=FLY%20OA%20pilot">Talk to us</a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">Flight health for drone fleets</p>
+        <h1 class="title">Know before<br>you fly.</h1>
+        <p class="sub">FLY OA reads your drones' flight logs and gives one clear verdict for each aircraft: fit to fly or not, with the evidence behind it.</p>
+        <div class="ctas">
+          <a class="btn" href="mailto:hello@fly-oa.com?subject=FLY%20OA%20pilot">Join the pilot</a>
+          <a class="btn ghost" href="#how">How it works</a>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="viz" data-fx aria-hidden="true"></div>
+        <p class="cap" data-fx-cap aria-live="off"></p>
+        <nav class="rail" data-fx-rail aria-label="What the animation shows">
+          <button type="button" data-fx-go="aircraft"><i></i><span>Aircraft</span></button>
+          <button type="button" data-fx-go="log"><i></i><span>Log</span></button>
+          <button type="button" data-fx-go="cloud"><i></i><span>Cloud</span></button>
+          <button type="button" data-fx-go="atom"><i></i><span>ATOM</span></button>
+          <button type="button" data-fx-go="report-ok"><i></i><span>Report</span></button>
+        </nav>
+      </div>
+    </section>
+
+    <section class="facts" aria-label="What a FLY OA report promises">
+      <p><b>Evidence, not a score.</b> Every finding shows the numbers behind it.</p>
+      <p><b>Honest about gaps.</b> What a log cannot show is never counted as normal.</p>
+      <p><b>Your log stays yours.</b> Encrypted, GPS positions removed, never sold.</p>
+    </section>
+
+    <section class="block" id="product" aria-labelledby="h-product">
+      <p class="kicker">Product</p>
+      <h2 id="h-product">Two parts, one answer.</h2>
+      <div class="cards two">
+        <article class="card">
+          <div class="card-head"><h3>ATOM</h3><span class="tag live">Version 0.7</span></div>
+          <p class="role">The engine, in the cloud</p>
+          <p>Reads ArduPilot (.bin) and PX4 (.ulg) flight logs. 15 check areas and close to 30 problem types, plus a first check that the log itself can be trusted.</p>
+          <ul class="ticks">
+            <li>Motors and thrust headroom</li>
+            <li>Battery and power</li>
+            <li>Vibration, compass and GPS</li>
+            <li>Settings, safety margins and crash events</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>SyncBox</h3><span class="tag soon">In development</span></div>
+          <p class="role">The unit, on the aircraft</p>
+          <p>A small unit that rides on the aircraft, watches its health in flight, and keeps working with no connection to the cloud.</p>
+          <ul class="ticks">
+            <li>Sends each flight to ATOM by itself</li>
+            <li>Compares the aircraft with its own usual</li>
+            <li>Works where there is no signal</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="block" id="how" aria-labelledby="h-how">
+      <p class="kicker">How it works</p>
+      <h2 id="h-how">From log to verdict.</h2>
+      <ol class="steps">
+        <li><span class="n">01</span><h3>Fly</h3><p>Upload the log after the flight. With SyncBox, it arrives on its own.</p></li>
+        <li><span class="n">02</span><h3>ATOM checks it</h3><p>Physics, not guesswork. The same log always gets the same answer.</p></li>
+        <li><span class="n">03</span><h3>One verdict</h3><p>Fit to fly or not, the evidence behind it, and what the log could not show.</p></li>
+        <li><span class="n">04</span><h3>Fix, fly, verify</h3><p>Record the fix, fly again, and ATOM confirms it worked, in a signed maintenance log.</p></li>
+      </ol>
+      <p class="note">Each aircraft is also compared with its own usual, so a slow drift shows up before it becomes a failure.</p>
+    </section>
+
+    <section class="block" aria-labelledby="h-gen">
+      <p class="kicker">Built to grow</p>
+      <h2 id="h-gen">One engine, more machines.</h2>
+      <div class="gens">
+        <div class="gen now"><span class="tag live">Today</span><h3>Multirotors on ArduPilot</h3><p>Generation 1.</p></div>
+        <div class="gen next"><span class="tag soon">In progress</span><h3>Every drone on ArduPilot and PX4</h3><p>Generation 2. A check is switched on for an aircraft type only after it is proven on that type.</p></div>
+        <div class="gen later"><span class="tag">Next</span><h3>Ground and sea robots</h3><p>Generation 3.</p></div>
+      </div>
+    </section>
+
+    <section class="block" id="security" aria-labelledby="h-sec">
+      <p class="kicker">Security</p>
+      <h2 id="h-sec">Security is part of the product.</h2>
+      <div class="cards four">
+        <div class="mini"><h3>Encrypted at rest</h3><p>Every stored log and report is encrypted with AES-256.</p></div>
+        <div class="mini"><h3>Invite-only</h3><p>No public sign-up. Every account is opened by an invite from its owner.</p></div>
+        <div class="mini"><h3>Signed reports</h3><p>Each report carries a code that anyone can use to check it is genuine.</p></div>
+        <div class="mini"><h3>No black box</h3><p>The diagnosis is plain, repeatable code. No language model decides if your aircraft flies.</p></div>
+      </div>
+      <p class="note">Found a security issue? Write to <a href="mailto:security@fly-oa.com">security@fly-oa.com</a>.</p>
+    </section>
+
+    <section class="block contact" id="contact" aria-labelledby="h-contact">
+      <h2 id="h-contact">Running a fleet?</h2>
+      <p class="sub">We are opening a pilot with a small group of operators. Tell us about your aircraft.</p>
+      <div class="ctas">
+        <a class="btn" href="mailto:hello@fly-oa.com?subject=FLY%20OA%20pilot">hello@fly-oa.com</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <img src="brand/flyoa_icon_128.png" alt="" width="28" height="23">
+    <span>© 2026 FLY OA</span>
+    <a href="mailto:hello@fly-oa.com">hello@fly-oa.com</a>
+    <a href=".well-known/security.txt">security.txt</a>
+  </footer>
+</div>
+<script src="fx.js"></script>
+</body>
+</html>

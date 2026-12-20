@@ -1,8 +1,9 @@
 "use strict";
 /* FLY OA particle stage.
    A WebGL canvas lives INSIDE the element marked [data-fx], so it scrolls with the page like any picture.
-   Points form a shape and morph to the next one: the aircraft, its log, FLY OA Cloud, the ATOM engine and the
-   report. app.js drives it with window.FX.show(name), FX.busy(on) and FX.say(text).
+   Points form a shape and morph to the next one: the aircraft, its log, FLY OA Cloud, the ATOM engine, the
+   report and the whole fleet (with plane, helicopter, robot dog and bulldozer shapes).
+   app.js drives it with window.FX.show(name), FX.busy(on) and FX.say(text).
    Without WebGL the page works without it. Visual only: no data, no engine logic. */
 (function () {
   const api = { show: function () {}, auto: function () {}, busy: function () {}, say: function () {}, ready: false };
@@ -65,7 +66,8 @@
     f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2];
     f.g[i] = g || 0; f.md[i] = md || 0; f.ph[i] = ph || 0;
   };
-  const dust = function (f, i) { const q = sph(2.2 + R() * 1.5); put(f, i, q[0], q[1], q[2], sc(K.sky, 0.04 + R() * 0.05)); };
+  // background dust; md 5 has no motion and marks it as "not part of the shape" (the fleet view skips it)
+  const dust = function (f, i) { const q = sph(2.2 + R() * 1.5); put(f, i, q[0], q[1], q[2], sc(K.sky, 0.04 + R() * 0.05), 0, 5); };
 
   const MOT = [[0.62, 0.58], [-0.62, 0.58], [-0.62, -0.58], [0.62, -0.58]];   // X frame, nose towards +z
 
@@ -281,13 +283,240 @@
     };
   }
 
+  /* ---------- more vehicles: plane, helicopter, robot dog, bulldozer, and the whole fleet ----------
+     Each part gives a point on a surface and its normal, so every vehicle is lit from the same side. */
+  const LT = [-0.35, 0.8, 0.48].map(function (v, _, a) { return v / Math.hypot(a[0], a[1], a[2]); });
+  const shade = function (n) { return 0.4 + 0.5 * Math.max(0, n[0] * LT[0] + n[1] * LT[1] + n[2] * LT[2]) + 0.12 * R(); };
+  const nrm = function (v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const ell = function (c, r) { const d = sph(1); return [[c[0] + d[0] * r[0], c[1] + d[1] * r[1], c[2] + d[2] * r[2]], nrm([d[0] / r[0], d[1] / r[1], d[2] / r[2]])]; };
+  const tube = function (a, b, ra, rb) {                 // a tapered tube from a to b
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], d = nrm(u), h = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const e1 = nrm([d[1] * h[2] - d[2] * h[1], d[2] * h[0] - d[0] * h[2], d[0] * h[1] - d[1] * h[0]]);
+    const e2 = [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]];
+    const t = R(), q = R() * TAU, r = ra + (rb - ra) * t, cq = Math.cos(q), sq = Math.sin(q);
+    const n = [e1[0] * cq + e2[0] * sq, e1[1] * cq + e2[1] * sq, e1[2] * cq + e2[2] * sq];
+    return [[a[0] + u[0] * t + n[0] * r, a[1] + u[1] * t + n[1] * r, a[2] + u[2] * t + n[2] * r], n];
+  };
+  const box = function (c, h) {                          // the surface of a box, faces weighted by area
+    const ax = h[1] * h[2], ay = h[0] * h[2], az = h[0] * h[1], s = R() < 0.5 ? -1 : 1;
+    const u = R() * (ax + ay + az), n = [0, 0, 0];
+    const p = [c[0] + (R() * 2 - 1) * h[0], c[1] + (R() * 2 - 1) * h[1], c[2] + (R() * 2 - 1) * h[2]];
+    if (u < ax) { p[0] = c[0] + s * h[0]; n[0] = s; } else if (u < ax + ay) { p[1] = c[1] + s * h[1]; n[1] = s; } else { p[2] = c[2] + s * h[2]; n[2] = s; }
+    return [p, n];
+  };
+  // shared set-up: n() turns a share of the points into a count; E() writes one lit point (dy recentres the shape)
+  const kit = function (dy) {
+    const f = F(), st = { i: 0 };
+    st.f = f;
+    st.n = function (fr) { return Math.max(8, N * fr | 0); };
+    st.E = function (pn, col, k, g, md, ph) { put(f, st.i++, pn[0][0], pn[0][1] + dy, pn[0][2], sc(col, shade(pn[1]) * (k || 1)), g, md, ph); };
+    st.P = function (x, y, z, col, g, md, ph) { put(f, st.i++, x, y + dy, z, col, g, md, ph); };
+    st.end = function () { while (st.i < N) dust(f, st.i++); return f; };
+    return st;
+  };
+
+  /* 6. a fixed-wing plane: high wing with orange tips, conventional tail, a pusher prop that turns */
+  function plane() {
+    const s = kit(0), n = s.n, E = s.E, P = s.P, f = s.f;
+    for (let k = 0, K1 = n(0.24); k < K1; k++) {         // fuselage: round nose at +z, thin tail at -z
+      const t = R(), z = -0.72 + 1.42 * t, r = 0.092 * Math.pow(Math.sin(Math.PI * (0.04 + 0.92 * t)), 0.45) * (0.5 + 0.5 * t);
+      const a = R() * TAU, nn = [Math.cos(a), Math.sin(a), 0], stripe = Math.abs(nn[1]) < 0.16 && t > 0.15 && t < 0.8;
+      E([[nn[0] * r, nn[1] * r * 1.05, z], nn], stripe ? mix(K.orange, K.red, 1 - t) : mix(K.white, K.sky, 0.25 + 0.3 * (1 - t)), stripe ? 1.1 : 0.85);
+    }
+    for (let k = 0, K1 = n(0.26); k < K1; k++) {         // main wing: tapered, a little sweep and dihedral
+      const u = R() * 2 - 1, a = Math.abs(u), ch = 0.27 - 0.13 * a, v = Math.pow(R(), 0.8), top = R() < 0.65;
+      const th = 0.032 * Math.sin(Math.PI * Math.sqrt(v)) * (1 - 0.4 * a);
+      const col = a > 0.9 ? mix(K.orange, K.red, (a - 0.9) * 10) : mix(K.white, K.sky, 0.2 + 0.25 * v);
+      E([[u * 0.98, 0.075 + 0.05 * a + (top ? th : -th * 0.4), 0.25 - 0.06 * a - v * ch], [0, top ? 1 : -1, 0]], col, top ? 0.95 : 0.55);
+    }
+    for (let k = 0, K1 = n(0.07); k < K1; k++) {         // tailplane
+      const u = R() * 2 - 1, a = Math.abs(u), top = R() < 0.6;
+      E([[u * 0.34, 0.03 + (top ? 0.008 : -0.004), -0.5 - 0.05 * a - R() * (0.15 - 0.06 * a)], [0, top ? 1 : -1, 0]], mix(K.white, K.sky, 0.3), top ? 0.9 : 0.5);
+    }
+    for (let k = 0, K1 = n(0.06); k < K1; k++) {         // fin, orange at the top
+      const h = R(), sd = R() < 0.5 ? -1 : 1;
+      E([[sd * 0.008, 0.04 + h * 0.25, -0.48 - 0.13 * h - R() * (0.24 - 0.12 * h)], [sd, 0, 0]], h > 0.8 ? K.orange : mix(K.white, K.sky, 0.3), 0.85);
+    }
+    // pusher prop behind the tail: built flat around y, then turned to face forward (local y becomes -z)
+    const gp = group(f, 9, 0, 0, rot(-Math.PI / 2, 0, 0));
+    for (let k = 0, K1 = n(0.05); k < K1; k++) {
+      const b = R() < 0.5 ? 0 : Math.PI, u = 0.025 + R() * 0.16, w = (R() - 0.5) * 0.032 * (1 - u / 0.2);
+      P(Math.cos(b) * u - Math.sin(b) * w, 0.775, Math.sin(b) * u + Math.cos(b) * w, sc(mix(K.white, K.orange, 0.3), 0.8), gp);
+    }
+    for (let k = 0, K1 = n(0.02); k < K1; k++) { const a = R() * TAU, r = 0.18 + (R() - 0.5) * 0.006; P(Math.cos(a) * r, 0.775, Math.sin(a) * r, sc(K.sky, 0.2), gp); }
+    for (let k = 0, K1 = n(0.012); k < K1; k++) {        // camera under the nose
+      const v = sph(0.035);
+      P(v[0], -0.085 + v[1], 0.45 + v[2], v[2] > 0.022 ? sc(K.orange, 0.95) : sc(mix(K.deep, K.slate, 0.5), 0.7));
+    }
+    for (let k = 0, K1 = n(0.008); k < K1; k++) {        // wingtip lights: red left, green right, slow blink
+      const sd = k % 2 ? 1 : -1, v = sph(0.016);
+      P(sd * 0.99 + v[0], 0.125 + v[1], 0.18 + v[2], sd < 0 ? K.red : K.green, 0, 4, sd < 0 ? 0 : 1.6);
+    }
+    f.m = rot(-0.6, 2.5, 0); f.k = 1.05; f.hw = 1.3; f.hh = 0.85; f.bob = 1;
+    return s.end();
+  }
+
+  /* 7. a helicopter: rounded cabin with glass at the front, tail boom, skids, two main blades and a tail rotor */
+  function heli() {
+    const s = kit(-0.02), n = s.n, E = s.E, P = s.P, f = s.f;
+    for (let k = 0, K1 = n(0.2); k < K1; k++) {
+      const pn = ell([0, 0, 0.12], [0.16, 0.16, 0.34]), p = pn[0], glass = p[2] > 0.22 && p[1] > -0.04;
+      const stripe = !glass && Math.abs(p[1] + 0.02) < 0.018;
+      E(pn, glass ? mix(K.sky, K.white, 0.3) : stripe ? K.orange : mix(K.deep, K.steel, 0.55), glass ? 0.8 : stripe ? 1.1 : 0.9);
+    }
+    for (let k = 0, K1 = n(0.04); k < K1; k++) E(ell([0, 0.15, 0.0], [0.09, 0.06, 0.18]), mix(K.slate, K.steel, 0.4), 0.85);   // engine cover
+    for (let k = 0, K1 = n(0.08); k < K1; k++) E(tube([0, 0.05, -0.18], [0, 0.08, -0.98], 0.055, 0.022), mix(K.deep, K.steel, 0.6), 0.9);
+    for (let k = 0, K1 = n(0.03); k < K1; k++) {         // fin
+      const h = R(), sd = R() < 0.5 ? -1 : 1;
+      E([[sd * 0.006, 0.07 + h * 0.2, -0.93 - 0.05 * h - R() * (0.12 - 0.04 * h)], [sd, 0, 0]], h > 0.75 ? K.orange : mix(K.deep, K.steel, 0.6), 0.85);
+    }
+    for (let k = 0, K1 = n(0.02); k < K1; k++) { const top = R() < 0.6; E([[(R() * 2 - 1) * 0.14, 0.07 + (top ? 0.005 : -0.003), -0.78 - R() * 0.07], [0, top ? 1 : -1, 0]], mix(K.deep, K.steel, 0.6), 0.8); }
+    for (let k = 0, K1 = n(0.06); k < K1; k++) {         // skids: two rails and four struts
+      const sd = k % 2 ? 1 : -1, m5 = k / 5 | 0;
+      if (k % 5 === 0) { const ss = m5 % 2 ? 1 : -1, zz = ((m5 >> 1) % 2 ? 1 : -1) * 0.15; E(tube([ss * 0.1, -0.12, zz], [ss * 0.17, -0.22, zz], 0.012, 0.012), K.slate, 0.8); }
+      else E(tube([sd * 0.17, -0.22, -0.25], [sd * 0.17, -0.22, 0.36], 0.014, 0.014), mix(K.slate, K.white, 0.2), 0.85);
+    }
+    for (let k = 0, K1 = n(0.01); k < K1; k++) E(tube([0, 0.2, 0.05], [0, 0.29, 0.05], 0.018, 0.018), K.slate, 0.9);   // mast
+    const gm = group(f, 5.5, 0, 0.05);
+    for (let k = 0, K1 = n(0.16); k < K1; k++) {         // main rotor: two long blades, orange tips
+      const b = R() < 0.5 ? 0 : Math.PI, u = 0.04 + R() * 0.94, w = (R() - 0.5) * 0.05, cb = Math.cos(b), sb = Math.sin(b);
+      P(cb * u - sb * w, 0.29, 0.05 + sb * u + cb * w, sc(u > 0.9 ? K.orange : mix(K.white, K.sky, 0.3), 0.7 + 0.25 * R()), gm);
+    }
+    for (let k = 0, K1 = n(0.05); k < K1; k++) { const a = R() * TAU, r = 0.98 + (R() - 0.5) * 0.01; P(Math.cos(a) * r, 0.29, 0.05 + Math.sin(a) * r, sc(K.sky, 0.18 + R() * 0.1), gm); }
+    // tail rotor: built flat around y at pivot (0.12, -1.0), then turned so it spins about x on the right of the fin
+    const gt = group(f, 14, 0.12, -1.0, rot(0, 0, Math.PI / 2));
+    for (let k = 0, K1 = n(0.03); k < K1; k++) {
+      const rim = R() < 0.35, a = R() * TAU, u = rim ? 0.13 : R() * 0.13, b = R() < 0.5 ? 0 : Math.PI;
+      if (rim) P(0.12 + Math.cos(a) * u, -0.06, -1.0 + Math.sin(a) * u, sc(K.sky, 0.25), gt);
+      else P(0.12 + Math.cos(b) * u, -0.06, -1.0 + Math.sin(b) * u + (R() - 0.5) * 0.02, sc(mix(K.white, K.orange, 0.3), 0.8), gt);
+    }
+    f.m = rot(0.4, 0.75, 0); f.k = 0.95; f.hw = 1.3; f.hh = 0.85; f.bob = 1;
+    return s.end();
+  }
+
+  /* 8. a robot dog: a long body, a sensor head, four legs with orange knee joints */
+  function dog() {
+    const s = kit(-0.2), n = s.n, E = s.E;
+    const f = s.f;
+    for (let k = 0, K1 = n(0.22); k < K1; k++) {
+      const pn = box([0, 0.36, 0], [0.12, 0.085, 0.26]), side = pn[1][0] !== 0 && Math.abs(pn[0][1] - 0.36) < 0.018;
+      E(pn, side ? K.orange : mix(K.deep, K.steel, 0.6), side ? 1.1 : 0.9);
+    }
+    for (let k = 0, K1 = n(0.05); k < K1; k++) {         // head: the front face glows like its sensors
+      const pn = box([0, 0.43, 0.31], [0.085, 0.06, 0.07]), front = pn[1][2] > 0.5;
+      E(pn, front ? mix(K.sky, K.white, 0.3) : mix(K.deep, K.steel, 0.6), front ? 1.05 : 0.9);
+    }
+    const legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(function (q) {
+      const hip = [q[0] * 0.15, 0.33, q[1] * 0.2], knee = [q[0] * 0.17, 0.17, q[1] * 0.2 - 0.11], foot = [q[0] * 0.16, 0.0, q[1] * 0.2 - 0.01];
+      return [hip, knee, foot];
+    });
+    for (let k = 0, K1 = n(0.16); k < K1; k++) { const L = legs[k % 4]; E(tube(L[0], L[1], 0.04, 0.03), mix(K.steel, K.sky, 0.25), 0.9); }
+    for (let k = 0, K1 = n(0.12); k < K1; k++) { const L = legs[k % 4]; E(tube(L[1], L[2], 0.028, 0.02), mix(K.slate, K.steel, 0.3), 0.85); }
+    for (let k = 0, K1 = n(0.03); k < K1; k++) { const L = legs[k % 4]; E(ell(L[1], [0.036, 0.036, 0.036]), mix(K.orange, K.red, 0.3), 1.1); }
+    for (let k = 0, K1 = n(0.03); k < K1; k++) { const L = legs[k % 4]; E(ell(L[2], [0.034, 0.024, 0.034]), K.deep, 0.9); }
+    for (let k = 0, K1 = n(0.02); k < K1; k++) E(ell(legs[k % 4][0], [0.05, 0.05, 0.05]), mix(K.deep, K.slate, 0.5), 0.9);   // hips
+    f.m = rot(-0.25, 0.7, 0); f.k = 1.35; f.hw = 0.95; f.hh = 0.75;
+    return s.end();
+  }
+
+  /* 9. a bulldozer: two tracks, the engine body and cab in amber, a curved blade in front */
+  function dozer() {
+    const s = kit(-0.24), n = s.n, E = s.E;
+    const f = s.f;
+    const PER = 2 * 0.6 + 2 * Math.PI * 0.1;
+    for (let k = 0, K1 = n(0.22); k < K1; k++) {         // tracks: a stadium loop with tread ribs, plus the flat side
+      const sd = k % 2 ? 1 : -1, xc = sd * 0.3;
+      if (R() < 0.7) {
+        const t = R() * PER, rib = (t / 0.05 | 0) % 2 === 0;
+        let y, z, ny, nz;
+        if (t < 0.6) { z = -0.3 + t; y = 0.2; ny = 1; nz = 0; }
+        else if (t < 0.6 + Math.PI * 0.1) { const a = (t - 0.6) / 0.1 - Math.PI / 2; z = 0.3 + Math.cos(a) * 0.1; y = 0.1 - Math.sin(a) * 0.1; ny = -Math.sin(a); nz = Math.cos(a); }
+        else if (t < 1.2 + Math.PI * 0.1) { z = 0.3 - (t - 0.6 - Math.PI * 0.1); y = 0; ny = -1; nz = 0; }
+        else { const a = (t - 1.2 - Math.PI * 0.1) / 0.1 + Math.PI / 2; z = -0.3 + Math.cos(a) * 0.1; y = 0.1 - Math.sin(a) * 0.1; ny = -Math.sin(a); nz = Math.cos(a); }
+        E([[xc + (R() * 2 - 1) * 0.075, y, z], [0, ny, nz]], rib ? mix(K.slate, K.white, 0.25) : K.deep, rib ? 0.95 : 0.7);
+      } else {
+        const z = (R() * 2 - 1) * 0.4, y = R() * 0.2;
+        if (Math.abs(z) > 0.3 && Math.hypot(Math.abs(z) - 0.3, y - 0.1) > 0.1) { k--; continue; }
+        const wheel = [-0.3, -0.1, 0.1, 0.3].some(function (wz) { return Math.abs(Math.hypot(z - wz, y - 0.1) - 0.06) < 0.012; });
+        E([[xc + sd * 0.075, y, z], [sd, 0, 0]], wheel ? mix(K.steel, K.sky, 0.3) : mix(K.deep, K.slate, 0.4), wheel ? 1 : 0.7);
+      }
+    }
+    const AMB = mix(K.amber, K.orange, 0.35);
+    for (let k = 0, K1 = n(0.17); k < K1; k++) E(box([0, 0.3, -0.06], [0.22, 0.1, 0.28]), AMB, 0.9);   // engine body
+    for (let k = 0, K1 = n(0.12); k < K1; k++) {         // cab: glass in an amber frame
+      const pn = box([0, 0.52, -0.2], [0.17, 0.12, 0.13]), p = pn[0], nn = pn[1];
+      const glass = nn[1] === 0 && Math.abs(p[1] - 0.53) < 0.08 && (nn[0] !== 0 ? Math.abs(p[2] + 0.2) < 0.1 : Math.abs(p[0]) < 0.14);
+      E(pn, glass ? mix(K.sky, K.white, 0.25) : AMB, glass ? 0.85 : 0.9);
+    }
+    for (let k = 0, K1 = n(0.14); k < K1; k++) {         // blade: curved, with a dark cutting edge
+      const v = R(), x = (R() * 2 - 1) * 0.42, z = 0.47 + 0.06 * (2 * v - 1) * (2 * v - 1);
+      E([[x, -0.02 + v * 0.34, z], nrm([0, 0.24 * (2 * v - 1), 1])], v < 0.07 ? K.slate : mix(AMB, K.orange, 0.3), 0.9);
+    }
+    for (let k = 0, K1 = n(0.04); k < K1; k++) { const sd = k % 2 ? 1 : -1; E(tube([sd * 0.3, 0.13, 0.1], [sd * 0.33, 0.12, 0.46], 0.022, 0.022), mix(AMB, K.ember, 0.4), 0.85); }
+    for (let k = 0, K1 = n(0.012); k < K1; k++) E(tube([0.12, 0.4, 0.12], [0.12, 0.62, 0.12], 0.018, 0.018), K.slate, 0.9);   // exhaust
+    for (let k = 0, K1 = n(0.02); k < K1; k++) E(tube([0, 0.2, -0.36], [0, -0.03, -0.5], 0.02, 0.014), K.slate, 0.85);           // ripper
+    f.m = rot(0.35, 0.75, 0); f.k = 1.15; f.hw = 1.0; f.hh = 0.75;
+    return s.end();
+  }
+
+  /* 10. the whole fleet in one picture: the vehicle that needs care is big and its motor pulses red;
+         the rest are small, by type, in the colour of their state. Grey = not supported yet. */
+  function fleet() {
+    const f = F(); let i = 0;
+    const V = rot(0.5, 0.25, 0);                          // the big aircraft seen from behind-above: its X stays open while the view sways
+    const T = function (v) {                              // undo V (its transpose), so every icon keeps its own angle
+      return [V[0] * v[0] + V[3] * v[1] + V[6] * v[2], V[1] * v[0] + V[4] * v[1] + V[7] * v[2], V[2] * v[0] + V[5] * v[1] + V[8] * v[2]];
+    };
+    const lum = function (c) { return Math.max(c[0], c[1], c[2]); };
+    const pts = function (b) { const idx = []; for (let j = 0; j < N; j++) if (b.md[j] !== 5) idx.push(j); return idx; };
+    // the big one: the aircraft itself, props still turning; motor 1 and its disc pulse red
+    const A = get("aircraft"), S0 = 0.68, o0 = T([-0.8, 0.0, 0]), hot = MOT[0], gmap = [0], idxA = pts(A);
+    for (let g = 1; g < A.G.length; g++) { const G = A.G[g]; gmap.push(group(f, G.spin, o0[0] + G.px * S0, o0[2] + G.pz * S0, G.m)); }
+    for (let k = 0, K1 = N * 0.4 | 0; k < K1; k++) {
+      const j = idxA[(R() * idxA.length) | 0], q = j * 3, x = A.p[q], y = A.p[q + 1], z = A.p[q + 2];
+      const d = Math.hypot(x - hot[0], z - hot[1]), isHot = d < 0.085 || (y > 0.15 && d < 0.36);
+      const c = [A.c[q], A.c[q + 1], A.c[q + 2]];
+      put(f, i++, o0[0] + x * S0, o0[1] + y * S0, o0[2] + z * S0, isHot ? sc(mix(K.red, K.orange, d / 0.72), 0.5 + 0.9 * lum(c)) : c,
+          gmap[A.g[j]], isHot || A.md[j] === 4 ? 4 : 0, A.ph[j]);
+    }
+    // the rest: small and still, by type, in the colour of their state
+    const stamp = function (b, cnt, s, ox, oy, col, kk) {
+      const idx = pts(b), m = b.m;
+      for (let k = 0; k < cnt && i < N; k++) {
+        const j = idx[(R() * idx.length) | 0], q = j * 3, g = b.g[j];
+        let x = b.p[q], y = b.p[q + 1], z = b.p[q + 2], dim = 1;
+        if (g) {                                         // a turning part is drawn as its disc, the way a spinning prop looks
+          const G = b.G[g], rr = Math.hypot(x - G.px, z - G.pz), a = R() * TAU;
+          x = G.px + Math.cos(a) * rr; z = G.pz + Math.sin(a) * rr; dim = 0.45;
+          if (G.m) { const M = G.m, X0 = M[0] * x + M[1] * y + M[2] * z, Y0 = M[3] * x + M[4] * y + M[5] * z, Z0 = M[6] * x + M[7] * y + M[8] * z; x = X0; y = Y0; z = Z0; }
+        }
+        const X = m[0] * x + m[1] * y + m[2] * z, Y = m[3] * x + m[4] * y + m[5] * z, Z = m[6] * x + m[7] * y + m[8] * z;
+        const P = T([ox + X * s, oy + Y * s, Z * s]), L = lum([b.c[q], b.c[q + 1], b.c[q + 2]]) * dim;
+        put(f, i++, P[0], P[1], P[2], sc(mix(col, K.white, 0.15), (0.3 + 0.8 * L) * kk));
+      }
+    };
+    const per = N * 0.03 | 0, ROWS = [0.44, 0.0, -0.44];
+    [["aircraft", 0.12, 0, 0, K.green, 1], ["aircraft", 0.12, 1, 0, K.green, 1], ["aircraft", 0.12, 2, 0, K.amber, 1],
+     ["aircraft", 0.12, 3, 0, K.green, 1], ["aircraft", 0.12, 4, 0, K.green, 1],
+     ["plane", 0.12, 0, 1, K.grey, 0.5], ["plane", 0.12, 1, 1, K.grey, 0.5], ["plane", 0.12, 2, 1, K.grey, 0.5],
+     ["heli", 0.14, 3, 1, K.grey, 0.5], ["heli", 0.14, 4, 1, K.grey, 0.5],
+     ["dog", 0.3, 0.5, 2, K.grey, 0.45], ["dog", 0.3, 1.5, 2, K.grey, 0.45], ["dozer", 0.26, 2.5, 2, K.grey, 0.45], ["dozer", 0.26, 3.5, 2, K.grey, 0.45]
+    ].forEach(function (c) { const b = get(c[0]); stamp(b, per, c[1] * (b.k || 1), 0.1 + c[2] * 0.32, ROWS[c[3]], c[4], c[5]); });
+    while (i < N) dust(f, i++);
+    f.m = V; f.k = 1.0; f.hw = 1.66; f.hh = 0.8;
+    return f;
+  }
+
   const BUILD = { aircraft: aircraft, log: log, cloud: cloud, atom: atom,
                   "report-ok": report("ok"), "report-settings": report("settings"), "report-warn": report("warn"),
-                  "report-bad": report("bad"), "report-none": report("none") };
-  const STORY = ["aircraft", "log", "cloud", "atom", "report-ok"];
-  const RAIL = ["aircraft", "log", "cloud", "atom", "report"];
+                  "report-bad": report("bad"), "report-none": report("none"),
+                  plane: plane, heli: heli, dog: dog, dozer: dozer, fleet: fleet };
+  const STORY = ["aircraft", "log", "cloud", "atom", "report-ok", "fleet"];
+  const RAIL = ["aircraft", "log", "cloud", "atom", "report", "fleet"];
+  const CAP = { fleet: "Your whole fleet in one view. Grey: not supported yet." };   // shown when the page itself says nothing
   const GLOW = { aircraft: "244,123,42", log: "226,59,43", cloud: "143,193,227", atom: "244,123,42",
-                 report: "52,211,153", "report-settings": "242,179,61", "report-warn": "242,179,61", "report-bad": "226,59,43", "report-none": "154,166,178" };
+                 report: "52,211,153", "report-settings": "242,179,61", "report-warn": "242,179,61", "report-bad": "226,59,43", "report-none": "154,166,178",
+                 plane: "143,193,227", heli: "143,193,227", dog: "143,193,227", dozer: "242,179,61", fleet: "244,123,42" };
   const capEl = document.querySelector("[data-fx-cap]"), railEl = document.querySelector("[data-fx-rail]");
   const FM = {};
   const get = function (n) { return FM[n] || (FM[n] = BUILD[n]()); };
@@ -376,7 +605,8 @@
       b.classList.toggle("on", k === k0); b.classList.toggle("done", k0 >= 0 && k < k0); b.setAttribute("aria-pressed", String(k === k0));
     });
     if (railEl) railEl.style.setProperty("--p", String(Math.max(0, k0) / (RAIL.length - 1)));
-    if (capEl) { capEl.textContent = said; capEl.classList.toggle("on", !!said); }
+    const cap = said || CAP[cur] || "";
+    if (capEl) { capEl.textContent = cap; capEl.classList.toggle("on", !!cap); }
     host.style.setProperty("--fxg", GLOW[cur] || GLOW[base]);
   };
   const pulse = function () {
@@ -477,7 +707,7 @@
   api.show = function (name) { show(name, false); };
   api.auto = function (on) { auto = !!on && !RM; t0 = performance.now(); };
   api.busy = function (on) { boostTo = on ? 2.6 : 1; };
-  api.say = function (text) { said = text || ""; if (capEl) { capEl.textContent = said; capEl.classList.toggle("on", !!said); } };
+  api.say = function (text) { said = text || ""; const cap = said || CAP[cur] || ""; if (capEl) { capEl.textContent = cap; capEl.classList.toggle("on", !!cap); } };
   api.ready = true;
   chips();
   if (RM) {
